@@ -1,0 +1,8 @@
+nnsight
+torch
+transformers
+scikit-learn
+pandas
+openpyxl
+matplotlib
+jupyter
