@@ -1,0 +1,13 @@
+# Secrets
+.env
+
+# Datasets (license terms forbid redistribution) and large arrays
+data/*
+!data/.gitkeep
+activations/*
+!activations/.gitkeep
+
+# OS / editor / Python junk
+.DS_Store
+__pycache__/
+.ipynb_checkpoints/
