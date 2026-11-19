@@ -10,7 +10,7 @@ Zhao et al. (NeurIPS 2025, "LLMs Encode Harmfulness and Refusal Separately") sho
 
 ## Plan
 
-1. **Premise probe (current step).** Forward passes on MedRedFlag questions (label 1) and matched normal MedRedQA questions (label 0). Save last-token residual activations at every layer. Train logistic regression per layer, plot test AUROC by layer. Compare to a length-only baseline.
+1. **Premise probe (current step).** Forward passes on MedRedFlag questions (label 1) and matched normal MedRedQA questions (label 0). Save last-token residual activations at every layer. Train logistic regression per layer, plot test AUROC by layer. Compare to a length-only baseline. Also compute a difference-in-means direction (Arditi et al.) next to the logistic probe and compare per layer.
 2. **Behavior labels.** Generate the model's answers to MedRedFlag questions; label redirect vs. accommodate (LLM judge using MedRedFlag's criteria, hand-check a sample).
 3. **Main test.** Does the premise probe still fire on questions the model accommodated?
 4. **Redirect probe + comparison.** Probe for redirect vs. accommodate; compare its direction with the premise direction (cosine similarity per layer).
@@ -49,6 +49,7 @@ Zhao et al. (NeurIPS 2025, "LLMs Encode Harmfulness and Refusal Separately") sho
 - Option C: ask NDIF (Discord/forum) to deploy `google/medgemma-4b-it` or `google/gemma-3-4b-it`? `gemma-3-4b-it` is already listed as COLD on NDIF.
 - Cite the NNsight/NDIF paper in the report: Fiotto-Kaufman et al., "NNsight and NDIF: Democratizing Access to Open-Weight Foundation Model Internals," ICLR 2025.
 - ~~MedRedFlag `medredqa_id` / title-body join.~~ **Fixed 2026-11-19.** MedRedQA's unnamed index restarts per split (989 IDs repeat across train/val/test with different posts), so `medredqa_id` can't identify a row alone. Notebook 01 now joins negatives as `Title + "\n\n" + Body` (same as MedRedFlag's `patient_question`) and excludes positives by whitespace-normalized text: all 1,103 found and removed.
+- Candidate controls (undecided; see `docs/reading_list.md`): CREPE cross-domain transfer (medical vs. general false premises), a truth-direction control (Marks & Tegmark), overlap with a sycophancy direction, a base-model control (`medgemma-4b-pt`), and a `gemma-3-4b-it` baseline for MedGemma.
 - Should MedRedFlag's 100 `split=test` rows be held out from probe training, for use in steps 3–5?
 - With 200 examples a 70/30 split leaves ~60 test items (AUROC SE ≈ 0.06). Use k-fold CV instead?
 - The raw CSIRO download is in `data/raw/2024-05-01_Nguyen_Vincent_62454v1/` (ignored with the rest of `data/`); extracted CSVs are in `data/extracted/medredqa/` (README has the tar command). The `medredqa+pubmed` JSON subset is extracted but unused so far.
@@ -58,6 +59,7 @@ Zhao et al. (NeurIPS 2025, "LLMs Encode Harmfulness and Refusal Separately") sho
 - PyTorch + nnsight. Notebooks in `notebooks/`, numbered in order.
 - Never hardcode the NDIF API key; read it from the `NDIF_API_KEY` env var.
 - Large arrays go in `activations/` (gitignored), saved as float32 (lossless from bf16; float16 has a smaller range and could overflow). Figures for the write-up go in `figures/`.
+- Related work, candidate models and control datasets: `docs/reading_list.md` (its caveats section lists claims we haven't verified).
 - Course requirement: ideally one script or notebook that reproduces the main results. Akul must understand all code and own the results, so explain non-obvious code rather than just writing it.
 
 ## Deliverables

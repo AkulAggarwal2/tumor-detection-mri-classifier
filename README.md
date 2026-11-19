@@ -36,4 +36,4 @@ MedRedQA is CC-BY-NC-SA. Don't commit or redistribute either dataset.
 - `scripts/inspect_model.py`: check a model's layer path, hidden size, chat template, BOS and padding without downloading weights (`.venv/bin/python scripts/inspect_model.py <repo_id> ...`)
 - `activations/`: saved activation arrays (gitignored)
 - `figures/`: plots for the write-up
-- `docs/`: project proposal
+- `docs/`: project proposal; `reading_list.md` (related work, candidate models and control datasets)
