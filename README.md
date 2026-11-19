@@ -10,7 +10,7 @@ export NDIF_API_KEY=...   # from login.ndif.us
 ```
 
 Put the datasets in `data/` (not tracked by git):
-- `data/MedRedFlag.xlsx` from the MedRedFlag release
+- `data/medredflag.csv` (or `.xlsx`) from the MedRedFlag release
 - `data/medredqa.csv` from CSIRO
 
 ## Notebooks

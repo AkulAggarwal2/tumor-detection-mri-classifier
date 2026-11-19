@@ -1,8 +1,12 @@
-nnsight
-torch
-transformers
+# nnsight, transformers, and torch pinned to match the NDIF server (checked 2026-11-17 via https://api.ndif.us/env)
+nnsight==0.8.2
+transformers==5.20.1
+torch==2.14.1
 scikit-learn
 pandas
 openpyxl
 matplotlib
+python-dotenv
 jupyter
+ipykernel
+accelerate   # needed for device_map="auto" when loading weights locally (REMOTE = False)

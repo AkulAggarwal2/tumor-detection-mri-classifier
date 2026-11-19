@@ -11,3 +11,9 @@ activations/*
 .DS_Store
 __pycache__/
 .ipynb_checkpoints/
+
+# Raw CSIRO download (MedRedQA archives, CC-BY-NC-SA)
+2024-05-01_Nguyen_Vincent_62454v1/
+
+# Local virtualenv
+.venv/
