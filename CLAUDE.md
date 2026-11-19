@@ -48,11 +48,10 @@ Zhao et al. (NeurIPS 2025, "LLMs Encode Harmfulness and Refusal Separately") sho
 - Padding check (notebook 01, section 3c): shortest prompt alone vs. in a left-padded batch, every layer, assert relative diff < 5%. Calibrated locally on `unsloth/Llama-3.2-1B-Instruct`: padded 1.6% max, equal to the unpadded-batch bf16 noise floor (float32: 5e-6), while a simulated bug (pads unmasked) gave >2,900%. Not yet run on the chosen model.
 - Option C: ask NDIF (Discord/forum) to deploy `google/medgemma-4b-it` or `google/gemma-3-4b-it`? `gemma-3-4b-it` is already listed as COLD on NDIF.
 - Cite the NNsight/NDIF paper in the report: Fiotto-Kaufman et al., "NNsight and NDIF: Democratizing Access to Open-Weight Foundation Model Internals," ICLR 2025.
-- MedRedFlag `medredqa_id` joins to MedRedQA's unnamed index column, but 1,123 ID hits across MedRedQA train/val/test for 1,103 rows, so some IDs appear in more than one split. Dedupe and check that the text matches before excluding positives from negatives.
-- MedRedFlag `patient_question` = `Title + "\n\n" + Body`. Negatives must be joined the same way (the notebook currently uses `"\n"`, which is a formatting artifact a probe could pick up). Fix before the 200-question run.
+- ~~MedRedFlag `medredqa_id` / title-body join.~~ **Fixed 2026-11-19.** MedRedQA's unnamed index restarts per split (989 IDs repeat across train/val/test with different posts), so `medredqa_id` can't identify a row alone. Notebook 01 now joins negatives as `Title + "\n\n" + Body` (same as MedRedFlag's `patient_question`) and excludes positives by whitespace-normalized text: all 1,103 found and removed.
 - Should MedRedFlag's 100 `split=test` rows be held out from probe training, for use in steps 3–5?
 - With 200 examples a 70/30 split leaves ~60 test items (AUROC SE ≈ 0.06). Use k-fold CV instead?
-- The raw CSIRO download folder (`2024-05-01_Nguyen_Vincent_62454v1/`) is now gitignored; extracted CSVs are in `data/extracted/`. The `medredqa+pubmed` JSON subset is extracted but unused so far.
+- The raw CSIRO download is in `data/raw/2024-05-01_Nguyen_Vincent_62454v1/` (ignored with the rest of `data/`); extracted CSVs are in `data/extracted/medredqa/` (README has the tar command). The `medredqa+pubmed` JSON subset is extracted but unused so far.
 
 ## Conventions
 
