@@ -1,0 +1,226 @@
+"""Data loading, duplicate audit, model and feature extraction for the brain-tumor MRI project.
+
+Kept in one module so every notebook uses the same splits and preprocessing.
+"""
+
+import hashlib
+import os
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+from PIL import Image
+from sklearn.model_selection import train_test_split
+from torch import nn
+from torch.utils.data import Dataset
+from torchvision import models
+from torchvision.transforms import v2
+
+REPO = Path(__file__).resolve().parents[1]
+DATA_DIR = Path(os.environ.get("BRAIN_MRI_DIR", REPO / "data" / "archive"))
+CLASSES = ["glioma", "meningioma", "notumor", "pituitary"]
+IMG_SIZE = 224
+SEED = 0
+
+# ImageNet statistics, because the backbone was pretrained with them.
+MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
+
+
+# ---------------------------------------------------------------- inventory
+
+def _thumbnail_vector(img, size=32):
+    """32x32 grayscale thumbnail, mean-centred and unit-length.
+
+    The dot product of two of these is their pixel correlation. Unlike md5 it
+    catches the same slice re-saved at another resolution or format. (A
+    coarser 16x16 binary hash was tried first and was useless here: brain
+    slices all look alike at that size, so it matched unrelated scans.)
+    """
+    a = np.asarray(img.convert("L").resize((size, size), Image.BILINEAR), dtype=np.float32).ravel()
+    a -= a.mean()
+    return a / (np.linalg.norm(a) + 1e-6)
+
+
+def list_images(data_dir=DATA_DIR):
+    """One row per image with the metadata needed for the shortcut audit."""
+    rows, vectors = [], []
+    for split in ["Training", "Testing"]:
+        for label in CLASSES:
+            for path in sorted((data_dir / split / label).glob("*")):
+                raw = path.read_bytes()
+                with Image.open(path) as img:
+                    rows.append(dict(
+                        path=str(path), split=split, label=label,
+                        width=img.width, height=img.height, mode=img.mode,
+                        file_kb=len(raw) / 1024, md5=hashlib.md5(raw).hexdigest(),
+                    ))
+                    vectors.append(_thumbnail_vector(img))
+    df = pd.DataFrame(rows)
+    df["y"] = df["label"].map(CLASSES.index)
+    return df, np.stack(vectors)
+
+
+# ---------------------------------------------------------------- duplicates
+
+def similarity_matrix(vectors):
+    """Pixel correlation between every pair of thumbnails (diagonal set to -1)."""
+    v = torch.from_numpy(vectors)
+    sim = (v @ v.T).numpy()
+    np.fill_diagonal(sim, -1)
+    return sim
+
+
+def near_duplicate_groups(sim, min_corr=0.99):
+    """Group images whose thumbnails correlate >= min_corr.
+
+    Checked by eye: >= 0.999 is the identical file, 0.99-0.999 the same slice
+    re-encoded or resized, and 0.95-0.99 mostly *neighbouring* slices of the
+    same patient (different images, so not removed here; see the notebook).
+    Returns an integer group id per image (singletons get their own id).
+    """
+    close = sim >= min_corr
+    parent = np.arange(len(sim))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    # Union-find so that chains A~B~C land in one group.
+    for i, j in zip(*np.nonzero(np.triu(close, k=1))):
+        ri, rj = find(i), find(j)
+        if ri != rj:
+            parent[rj] = ri
+    return np.array([find(i) for i in range(len(sim))])
+
+
+def deduplicate(df, groups):
+    """Drop duplicates so no image (or near-copy) appears twice.
+
+    - Groups whose members disagree on the label are dropped entirely: we
+      can't tell which label is right.
+    - If a group touches Testing, its Training members are dropped (that is
+      the leakage that inflates test accuracy) and one Testing copy is kept.
+    - Otherwise one copy is kept.
+    Returns the cleaned frame and a per-reason count for reporting.
+    """
+    df = df.assign(group=groups)
+    keep = np.zeros(len(df), dtype=bool)
+    report = dict(label_conflict=0, train_copy_of_test=0, within_split_copy=0)
+    for _, g in df.groupby("group"):
+        if len(g) == 1:
+            keep[g.index[0]] = True
+            continue
+        if g["label"].nunique() > 1:
+            report["label_conflict"] += len(g)
+            continue
+        test = g[g["split"] == "Testing"]
+        if len(test):
+            keep[test.index[0]] = True
+            report["train_copy_of_test"] += int((g["split"] == "Training").sum())
+            report["within_split_copy"] += len(test) - 1
+        else:
+            keep[g.index[0]] = True
+            report["within_split_copy"] += len(g) - 1
+    return df[keep].reset_index(drop=True), report
+
+
+def make_splits(clean, val_frac=0.15, seed=SEED):
+    """Stratified train/val from the deduplicated Training folder; Testing stays the test set."""
+    train_all = clean[clean["split"] == "Training"]
+    train, val = train_test_split(train_all, test_size=val_frac, stratify=train_all["y"], random_state=seed)
+    test = clean[clean["split"] == "Testing"]
+    return train.reset_index(drop=True), val.reset_index(drop=True), test.reset_index(drop=True)
+
+
+# ---------------------------------------------------------------- dataset
+
+def make_transform(train):
+    # Every image goes to grayscale and a fixed size first, so the original
+    # mode (L vs RGB) and resolution can't reach the model as a shortcut.
+    # Grayscale is copied to 3 channels to match the ImageNet backbone.
+    steps = [v2.Grayscale(num_output_channels=3), v2.ToImage(),
+             v2.Resize((IMG_SIZE, IMG_SIZE), antialias=True)]
+    if train:
+        steps += [v2.RandomHorizontalFlip(), v2.RandomAffine(degrees=10, translate=(0.05, 0.05), scale=(0.95, 1.05))]
+    steps += [v2.ToDtype(torch.float32, scale=True), v2.Normalize(MEAN, STD)]
+    return v2.Compose(steps)
+
+
+class MRIDataset(Dataset):
+    def __init__(self, frame, train=False):
+        self.paths = frame["path"].tolist()
+        self.ys = frame["y"].tolist()
+        self.tf = make_transform(train)
+
+    def __len__(self):
+        return len(self.paths)
+
+    def __getitem__(self, i):
+        with Image.open(self.paths[i]) as img:
+            return self.tf(img.convert("RGB")), self.ys[i]
+
+
+# ---------------------------------------------------------------- model
+
+def get_device():
+    return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+
+
+def build_model(pretrained=True):
+    weights = models.ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
+    model = models.resnet18(weights=weights)
+    model.fc = nn.Linear(model.fc.in_features, len(CLASSES))
+    return model
+
+
+def run_epoch(model, loader, device, optimizer=None):
+    """One pass over loader. Trains if an optimizer is given. Returns (loss, acc, preds, labels)."""
+    training = optimizer is not None
+    model.train(training)
+    total_loss, preds, labels = 0.0, [], []
+    with torch.set_grad_enabled(training):
+        for x, y in loader:
+            x, y = x.to(device), y.to(device)
+            logits = model(x)
+            loss = nn.functional.cross_entropy(logits, y)
+            if training:
+                optimizer.zero_grad()
+                loss.backward()
+                optimizer.step()
+            total_loss += loss.item() * len(y)
+            preds.append(logits.argmax(1).cpu())
+            labels.append(y.cpu())
+    preds, labels = torch.cat(preds).numpy(), torch.cat(labels).numpy()
+    return total_loss / len(labels), (preds == labels).mean(), preds, labels
+
+
+# ---------------------------------------------------------------- features (for probing/steering)
+
+FEATURE_LAYERS = ["layer1", "layer2", "layer3", "layer4"]
+
+
+@torch.no_grad()
+def extract_features(model, loader, device, layers=FEATURE_LAYERS):
+    """Spatially averaged activations after each ResNet stage, via forward hooks.
+
+    Returns {layer: float32 array (n_images, channels)} plus labels. These are
+    the image-model analogue of per-layer residual activations for probing.
+    """
+    model.eval()
+    store = {name: [] for name in layers}
+    hooks = [getattr(model, name).register_forward_hook(
+                 lambda _m, _i, out, name=name: store[name].append(out.mean(dim=(2, 3)).cpu()))
+             for name in layers]
+    labels = []
+    try:
+        for x, y in loader:
+            model(x.to(device))
+            labels.append(y)
+    finally:
+        for h in hooks:
+            h.remove()
+    feats = {name: torch.cat(v).float().numpy() for name, v in store.items()}
+    return feats, torch.cat(labels).numpy()

@@ -1,11 +1,13 @@
 # Secrets
 .env
 
-# Datasets (license terms forbid redistribution) and large arrays
+# Datasets (Kaggle terms; never commit) and large generated files
 data/*
 !data/.gitkeep
-activations/*
-!activations/.gitkeep
+features/*
+!features/.gitkeep
+checkpoints/*
+!checkpoints/.gitkeep
 
 # OS / editor / Python junk
 .DS_Store
