@@ -110,11 +110,7 @@ What's robust: non-512 gliomas fail in every run (≤ 15%), steering is specific
 ### Foundation-model comparison (notebook 04, 2026-12-06)
 
 - Embeddings come from `scripts/embed_siglip.py`: `google/medsiglip-448` (gated, HAI-DEF terms; Akul has access) and `google/siglip-so400m-patch14-384` as the general-pretraining control. Same deduplicated splits and grayscale step.
-- MedGemma 2 was **not** used:
-  - Its vision encoder is the general Gemma 4 one, with no medical pretraining.
-  - The 26B model doesn't fit on the laptop.
-  - Its card recommends MedSigLIP for classification.
-  - A zero-shot MedGemma 2 E4B run is still an option.
+- MedGemma 2 26B was **not** used (doesn't fit on the laptop; its vision encoder is the general Gemma 4 one, and its card recommends MedSigLIP for classification). The E4B model was run zero-shot (see below).
 - Results on the same test set:
 
 | model | non-512 tumors called "no tumor" | no-tumor scans called "no tumor" | non-512 glioma type acc. | tumor vs. no-tumor AUROC, non-512 |
@@ -127,16 +123,25 @@ What's robust: non-512 gliomas fail in every run (≤ 15%), steering is specific
 | MedSigLIP zero-shot | **0.00** | 0.73 | 0.23 | 0.984 |
 
 - **Finding:** every model whose readout is trained on the biased Kaggle labels misses unfamiliar-source tumors, whatever its pretraining (ImageNet, web, medical). Zero-shot models never see those labels and never call them "no tumor". So the shortcut comes from the training labels, not the encoder.
+  - **But the zero-shot 0% is partly over-calling:** zero-shot also calls 13–27% of healthy scans "tumor" (MedGemma ~46%), and "bare class name" prompts never say "no tumor" at all. On ranking (AUROC, threshold-free) zero-shot (0.984–0.988) is no better than the label-trained probes (0.99). The difference is the operating point: the biased labels set the probes' threshold in the wrong place. Always show the miss rate next to the false-alarm rate or AUROC.
 - The frozen foundation encoders separate tumor from no tumor almost perfectly on these scans (AUROC ≥ 0.98). The information is there; the label-trained readout throws it away.
 - **Zero-shot can't do tumor type:**
   - SigLIP calls most tumors glioma, and MedSigLIP calls most meningioma.
   - Overall zero-shot accuracy is 0.56–0.59.
   - Zero-shot also gives more false alarms on no-tumor scans (13–27%).
-- Medical pretraining (MedSigLIP) was *not* better than general SigLIP here.
-- Caveats:
-  - Single run; the probes are deterministic given the features.
-  - The prompts weren't tuned.
-  - The Kaggle data is public and may be in the pretraining data.
+- Medical pretraining (MedSigLIP) was *not* better than general SigLIP as a probe, but its zero-shot result is more robust to prompt wording (below).
+- Caveats: the Kaggle data is public and may be in the pretraining data.
+
+**Added 2026-12-07 (notebook 04, last three sections):**
+
+- **Probes over 3 seeds** (same train/val resplits as `robustness.py`), non-512 tumors called "no tumor": fine-tuned ResNet 0.41 ± 0.03, ResNet frozen probe 0.47 ± 0.04, MedSigLIP probe 0.30 ± 0.08, SigLIP probe 0.23 ± 0.03. Probe AUROC on non-512: MedSigLIP 0.991, SigLIP 0.995, ResNet frozen 0.864. The label-trained-readout finding holds across seeds.
+- **Prompt sensitivity** (`scripts/zero_shot_prompts.py`, 6 prompt sets):
+  - MedSigLIP misses ≤ 0.6% of non-512 tumors under every wording; SigLIP misses up to 27.6% ("sentence"; "photo of" 20.6%). So "zero-shot doesn't miss them" is robust for MedSigLIP, wording-dependent for SigLIP: one point for medical pretraining.
+  - "Bare class name" is degenerate (never predicts no tumor). Type accuracy swings wildly with wording (non-512 glioma 0–0.84).
+- **MedGemma 2 E4B zero-shot** (`scripts/medgemma_zero_shot.py` → `results/medgemma_zero_shot.csv`; 606 scans = all non-512 tumors, all no-tumor scans, 200 random 512 tumors; constrained first-token scoring after "Answer:", format mass ≥ 0.97):
+  - Non-512 tumors called "no": 12%. But 512×512 tumors called "tumor": only 48%, and 46% of healthy scans called "tumor". AUROC 0.86 (non-512 tumors vs. no tumor), 0.70 over all scored scans.
+  - Its errors run *opposite* to the shortcut (better on unfamiliar sources), consistent with "the shortcut comes from the labels", but it's a weak classifier: misses most pituitary tumors, answers "glioma" for most scans including healthy ones (type acc. 0.37).
+  - Caveats: one prompt per question, overconfident (probabilities near 0/1), ~11 s per scan on MPS.
 
 ## Conventions
 
