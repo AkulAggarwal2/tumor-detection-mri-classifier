@@ -4,7 +4,7 @@ DS 4440 (Modern Neural Networks, Northeastern, Fall 2026) final project. Student
 
 ## Topic change (2026-12-06)
 
-The project switched from MedRedFlag LLM premise probing to brain-tumor MRI. The old project is still on `main` and in git history. Akul says Prof. Wallace knows about the switch, but written confirmation of the new topic was still pending on 2026-12-06. CTE was ruled out: there are no MRI-based labels (diagnosis is post-mortem only) and no public dataset.
+The project switched from MedRedFlag LLM premise probing to brain-tumor MRI. The old project is still on `main` and in git history. Prof. Wallace approved the new topic (2026-12-06). CTE was ruled out: there are no MRI-based labels (diagnosis is post-mortem only) and no public dataset.
 
 ## Research question
 
@@ -40,6 +40,30 @@ What is a brain-tumor MRI classifier actually looking at, and can we steer it?
 - `notumor` is over-predicted despite having the fewest training images, which is the opposite of what class imbalance would do.
 - The val/test gap (0.98 vs. 0.91) reflects source shift: val shares Training's source mix.
 - Report test accuracy as an upper bound (same-patient slices can still cross splits).
+
+**Notebook 03 (probing, Grad-CAM, steering):**
+
+- **Probes trained on the training split.** Tumor vs. no tumor: test AUROC 0.965 / 0.982 / 0.990 / 0.994 for layer1–4. On the 104 missed tumors they call only 14–36% "tumor". That shows a readout trained on biased data fails; on its own it doesn't show the information is missing.
+- **Probes trained within the unfamiliar sources** (section 6). Only the 403 non-512 test scans, 5-fold GroupKFold, with groups = corr ≥ 0.95 as a same-patient proxy:
+  - layer3 0.980, layer4 0.994 AUROC.
+  - Metadata RF on the same folds: 0.934, so sub-sources still confound. The probes beat it, but modestly.
+  - The model's own tumor probability already ranks these scans at 0.951 AUROC.
+  - So the network does represent these tumors. The failure is mostly the decision threshold/readout under source shift, not a blind spot. This echoes the "recognises but doesn't act" question from the old LLM project.
+- **Grad-CAM on missed tumors** (a sample of 6, `figures/gradcam_missed.png`):
+  - The "no tumor" map often covers broad brain tissue; in one scan it sits on the tumor itself.
+  - The true-class map lands on the tumor in some scans.
+  - One "meningioma" shown is clearly a CT scan.
+  - Treat all of this as illustrative, not a finding.
+- **Steering at layer3** (`bm.Steer`, alpha × (mean tumor − mean no-tumor), added at every spatial position). This is the main result.
+  - At alpha = 1: 17% of no-tumor scans flip to tumor; 83% of missed tumors are rescued; subtracting the direction flips 50% of correct tumors to no tumor.
+  - It's sign-specific: + never makes tumor scans "no tumor", and − never makes no-tumor scans "tumor".
+  - Controls rescaled to the same norm:
+    - Gaussian random: ≤ 1% / ≤ 20%.
+    - Label-shuffled diff-in-means, mean of 5 seeds: 3% / 31%.
+    - glioma − meningioma: 2.5% / 25%.
+  - The shuffled directions overlap the real one by chance (cosine −0.51 to 0.79, because only 411 no-tumor training images), so average over seeds and never take the max.
+  - Steering restores "tumor" but not the type. At alpha = 1, gliomas split 24 glioma / 20 meningioma, and meningiomas went 27 to meningioma / 8 to glioma. The "correct type" rate (~0.5–0.6) is about the base rate.
+- **Layer4 steering is close to trivial** (avgpool + fc are linear, so the shift goes straight to the logits). Use it only as a sanity check.
 
 ## Conventions
 

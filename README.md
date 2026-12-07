@@ -22,6 +22,7 @@ Put the Kaggle dataset at `data/archive/` (with `Training/` and `Testing/` folde
 | `src/brainmri.py` | data inventory, duplicate audit, splits, transforms, model, feature hooks |
 | `notebooks/01_data_audit_and_training.ipynb` | shortcut + duplicate audit, dedup, fine-tuning, test evaluation, saves features |
 | `notebooks/02_source_shift.ipynb` | loads the checkpoint; test errors by class and image source, metadata baseline, misclassified scans |
+| `notebooks/03_probing_gradcam_steering.ipynb` | per-stage linear probes, Grad-CAM on missed tumors, steering with class-mean directions vs. random controls |
 | `figures/` | plots for the write-up |
 | `features/`, `checkpoints/` | generated, gitignored |
 | `data/` | dataset, gitignored, never committed |

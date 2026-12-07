@@ -224,3 +224,65 @@ def extract_features(model, loader, device, layers=FEATURE_LAYERS):
             h.remove()
     feats = {name: torch.cat(v).float().numpy() for name, v in store.items()}
     return feats, torch.cat(labels).numpy()
+
+
+# ---------------------------------------------------------------- Grad-CAM
+
+def grad_cam(model, x, target, layer="layer4"):
+    """Grad-CAM heatmaps (Selvaraju et al., 2017) for a batch.
+
+    Weights each channel of `layer`'s output by the average gradient of the
+    target-class logit with respect to it, sums over channels, keeps the
+    positive part, and upsamples to the input size. Bright = regions whose
+    activation pushed the target logit up.
+    x: (n, 3, H, W) on the model's device; target: (n,) class indices.
+    Returns (n, H, W) numpy array scaled to [0, 1] per image.
+    """
+    model.eval()
+    saved = {}
+    hook = getattr(model, layer).register_forward_hook(lambda _m, _i, out: saved.update(act=out))
+    try:
+        x = x.clone().requires_grad_(True)
+        logits = model(x)
+        act = saved["act"]
+        score = logits.gather(1, target.view(-1, 1)).sum()
+        grads, = torch.autograd.grad(score, act)
+    finally:
+        hook.remove()
+    weights = grads.mean(dim=(2, 3), keepdim=True)
+    cam = torch.relu((weights * act).sum(dim=1, keepdim=True))
+    cam = nn.functional.interpolate(cam, size=x.shape[-2:], mode="bilinear", align_corners=False)[:, 0]
+    cam = cam / (cam.amax(dim=(1, 2), keepdim=True) + 1e-8)
+    return cam.detach().cpu().numpy()
+
+
+# ---------------------------------------------------------------- steering
+
+class Steer:
+    """Context manager that adds alpha * direction to every spatial position of a layer's output.
+
+    direction: (channels,) tensor, e.g. mean(tumor features) - mean(no-tumor
+    features) from extract_features. Because the features were spatially
+    averaged, adding the vector at every position shifts that average by
+    exactly alpha * direction.
+    """
+
+    def __init__(self, model, layer, direction, alpha):
+        self.module = getattr(model, layer)
+        self.delta = (alpha * direction).view(1, -1, 1, 1)
+
+    def __enter__(self):
+        self.hook = self.module.register_forward_hook(lambda _m, _i, out: out + self.delta.to(out.device))
+        return self
+
+    def __exit__(self, *exc):
+        self.hook.remove()
+
+
+@torch.no_grad()
+def predict(model, x, batch_size=64):
+    """Class probabilities for a stacked tensor of preprocessed images."""
+    model.eval()
+    device = next(model.parameters()).device
+    return torch.cat([model(x[i:i + batch_size].to(device)).softmax(1).cpu()
+                      for i in range(0, len(x), batch_size)])
