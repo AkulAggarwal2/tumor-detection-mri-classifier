@@ -135,6 +135,21 @@ def make_splits(clean, val_frac=0.15, seed=SEED):
     return train.reset_index(drop=True), val.reset_index(drop=True), test.reset_index(drop=True)
 
 
+
+def drop_test_neighbours(clean, df, sim, min_corr=0.95):
+    """Stricter split: also drop Training images that have *any* Testing image at corr >= min_corr.
+
+    At 0.95-0.99 those are mostly adjacent slices of the same patient (checked
+    by eye), so this approximates a patient-level split without patient IDs.
+    clean must come from deduplicate(df, ...), which keeps df's paths.
+    """
+    row = {p: i for i, p in enumerate(df["path"])}
+    test_rows = [row[p] for p in clean.loc[clean["split"] == "Testing", "path"]]
+    near_test = sim[:, test_rows].max(axis=1) >= min_corr
+    is_train = (clean["split"] == "Training").values
+    drop = is_train & near_test[[row[p] for p in clean["path"]]]
+    return clean[~drop].reset_index(drop=True), int(drop.sum())
+
 # ---------------------------------------------------------------- dataset
 
 def make_transform(train):
@@ -286,3 +301,30 @@ def predict(model, x, batch_size=64):
     device = next(model.parameters()).device
     return torch.cat([model(x[i:i + batch_size].to(device)).softmax(1).cpu()
                       for i in range(0, len(x), batch_size)])
+
+
+
+def train_model(train_df, val_df, seed=SEED, epochs=8, ckpt=None, device=None, log=print):
+    """Fine-tune ResNet-18 as in notebook 01; returns the best-on-validation model."""
+    device = device or get_device()
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    gen = torch.Generator().manual_seed(seed)
+    train_loader = torch.utils.data.DataLoader(MRIDataset(train_df, train=True), batch_size=32, shuffle=True, generator=gen)
+    val_loader = torch.utils.data.DataLoader(MRIDataset(val_df), batch_size=64)
+    model = build_model().to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+    best_val, best_state = -1.0, None
+    for epoch in range(epochs):
+        run_epoch(model, train_loader, device, optimizer)
+        _, va_acc, *_ = run_epoch(model, val_loader, device)
+        scheduler.step()
+        if va_acc > best_val:
+            best_val = va_acc
+            best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+        log(f"  seed {seed} epoch {epoch + 1}: val {va_acc:.3f}")
+    model.load_state_dict(best_state)
+    if ckpt is not None:
+        torch.save(best_state, ckpt)
+    return model, best_val

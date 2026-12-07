@@ -21,14 +21,36 @@ What is a brain-tumor MRI classifier actually looking at, and can we steer it?
 - Known issues (found 2026-12-06):
   - `notumor` comes from different sources than the tumor classes: mostly RGB and odd sizes, while glioma is all 512×512.
   - Many duplicates. Dedup (notebook 01) removed 808 Training copies of Testing images, 573 within-split copies, and 10 images in label-conflict groups: 7,200 → 5,809 images. `notumor` training dropped to 411.
-  - Some "tumor" images look like CT, not MRI (e.g. a few small non-512 gliomas). This is unverified; worth a note in the limitations.
+  - Some "tumor" images are CT, not MRI. In a by-eye review of the 104 missed tumors (one reviewer, thumbnails; `results/missed_tumors_review.csv`), 6 look like CT and in 5 no tumor was obvious. The other 93 are MRI with a visible tumor. **Akul to verify.**
 - Dedup rule (`bm.deduplicate`):
   - 32×32 thumbnail correlation ≥ 0.99 counts as the same image (thresholds checked by eye, see `figures/duplicate_pairs.png`).
   - Label-conflict groups are dropped.
   - A Training copy of a Testing image is dropped.
-- No patient IDs, so adjacent slices of one patient (corr 0.95–0.99, ~1,900 Training images with a Testing neighbour) still cross splits. State this as a limitation. A stricter split is a possible follow-up.
+- No patient IDs, so adjacent slices of one patient (corr 0.95–0.99, ~1,900 Training images with a Testing neighbour) still cross splits. `bm.drop_test_neighbours` (strict split) drops them as well (970 more Training images). With one seed, test accuracy didn't drop (0.933), so same-patient leakage doesn't seem to inflate it much.
 
-## Results so far (single MPS run, 2026-12-06)
+## Results so far (2026-12-06)
+
+Notebooks 01–03 use one checkpoint, which turned out to be the weakest run. `scripts/robustness.py` retrains 3 seeds plus the strict split, writing `results/robustness.csv`. **Quote the robustness numbers (mean ± sd) on Wednesday**, and use the notebooks for figures and examples.
+
+| metric | notebook checkpoint | 3 seeds, mean ± sd | strict split |
+|---|---|---|---|
+| test accuracy | 0.911 | 0.928 ± 0.005 | 0.933 |
+| balanced accuracy | 0.918 | 0.934 ± 0.004 | 0.938 |
+| 512×512 tumors | ≥ 0.98 | 0.988 ± 0.003 | 0.985 |
+| non-512 gliomas | 0.03 | 0.09 ± 0.01 | 0.15 |
+| non-512 meningiomas | 0.48 | 0.68 ± 0.05 | 0.78 |
+| tumors called no tumor (non-512 of them) | 104 (102) | 69 ± 5 (all but 1 non-512) | 59 (58) |
+| within-source probe, layer3 AUROC | 0.980 | 0.980 ± 0.001 | 0.976 |
+| model's own prob., within-source AUROC | 0.951 | 0.965 ± 0.008 | 0.956 |
+| steer layer3 α=1: no tumor → tumor (shuffled) | 0.17 (0.03) | 0.19 ± 0.04 (0.02) | 0.13 (0.01) |
+| steer: missed → tumor (shuffled) | 0.83 (0.31) | 0.85 ± 0.01 (0.22) | 0.76 (0.14) |
+| steer −: correct tumor → no tumor (shuffled) | 0.50* (n/a) | 0.18 ± 0.04 (0.01) | 0.19 (0.01) |
+
+\* The notebook used a random 300-tumor subset; the script uses all correct tumors, so the C numbers aren't comparable.
+
+What's robust: non-512 gliomas fail in every run (≤ 15%), steering is specific in every run, and the within-source probe beats metadata (0.98 vs. 0.934) in every run. Meningioma numbers vary a lot.
+
+### Single-checkpoint details (notebooks 01–03)
 
 - ResNet-18, 8 epochs: val 0.982, deduplicated test 0.911 (balanced 0.918). Metadata-only RF on the same splits: 0.555 (balanced 0.594).
 - **Headline (notebook 02):** tumor scans from sources the model didn't see for that class get called "no tumor".
@@ -49,6 +71,9 @@ What is a brain-tumor MRI classifier actually looking at, and can we steer it?
   - Metadata RF on the same folds: 0.934, so sub-sources still confound. The probes beat it, but modestly.
   - The model's own tumor probability already ranks these scans at 0.951 AUROC.
   - So the network does represent these tumors. The failure is mostly the decision threshold/readout under source shift, not a blind spot. This echoes the "recognises but doesn't act" question from the old LLM project.
+- **Where Grad-CAM points, over all test scans** (section 7). Share of CAM mass outside the head: missed tumors 0.17, correct tumors 0.21, correct no-tumor 0.25.
+  - The misses are *not* driven by background or border artefacts. The source cue is inside the head (contrast or texture).
+  - There are no tumor masks, so overlap with the tumor itself can't be measured.
 - **Grad-CAM on missed tumors** (a sample of 6, `figures/gradcam_missed.png`):
   - The "no tumor" map often covers broad brain tissue; in one scan it sits on the tumor itself.
   - The true-class map lands on the tumor in some scans.
@@ -63,6 +88,15 @@ What is a brain-tumor MRI classifier actually looking at, and can we steer it?
     - glioma − meningioma: 2.5% / 25%.
   - The shuffled directions overlap the real one by chance (cosine −0.51 to 0.79, because only 411 no-tumor training images), so average over seeds and never take the max.
   - Steering restores "tumor" but not the type. At alpha = 1, gliomas split 24 glioma / 20 meningioma, and meningiomas went 27 to meningioma / 8 to glioma. The "correct type" rate (~0.5–0.6) is about the base rate.
+- **Per-type directions** (section 8), mean(type) − mean(no tumor), same norm, layer3, α = 1. These use each scan's true type.
+  - True type restored: missed meningiomas 81%, missed gliomas 51%.
+  - Wrong-type directions also pull 28–47% of missed tumors to that type.
+  - So the directions carry type information, and the model follows them.
+- **Steering is evidence, not a fix** (section 9). Sections 3–8 choose which scans to steer using their labels. Pushing *every* scan gives the same trade-off as lowering the "no tumor" threshold:
+  - steering α = 0.5: tumor recall 0.962, false alarm 0.034;
+  - threshold 0.99: recall 0.971, false alarm 0.051 (`figures/steer_vs_threshold.png`).
+  - Present steering as what the network represents, not as a way to catch missed tumors.
+- **Layer2 steering** is weaker (no tumor → tumor 6% at α = 1).
 - **Layer4 steering is close to trivial** (avgpool + fc are linear, so the shift goes straight to the logits). Use it only as a sanity check.
 
 ## Conventions

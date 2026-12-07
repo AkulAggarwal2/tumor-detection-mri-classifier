@@ -23,6 +23,8 @@ Put the Kaggle dataset at `data/archive/` (with `Training/` and `Testing/` folde
 | `notebooks/01_data_audit_and_training.ipynb` | shortcut + duplicate audit, dedup, fine-tuning, test evaluation, saves features |
 | `notebooks/02_source_shift.ipynb` | loads the checkpoint; test errors by class and image source, metadata baseline, misclassified scans |
 | `notebooks/03_probing_gradcam_steering.ipynb` | per-stage linear probes, Grad-CAM on missed tumors, steering with class-mean directions vs. random controls |
+| `scripts/robustness.py` | retrains 3 seeds + a strict (same-patient proxy) split and recomputes the headline numbers into `results/robustness.csv` |
+| `results/` | small result tables (robustness runs, by-eye review of missed tumors) |
 | `figures/` | plots for the write-up |
 | `features/`, `checkpoints/` | generated, gitignored |
 | `data/` | dataset, gitignored, never committed |
