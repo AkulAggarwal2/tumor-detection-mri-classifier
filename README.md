@@ -26,6 +26,7 @@ Put the Kaggle dataset at `data/archive/` (with `Training/` and `Testing/` folde
 | `notebooks/04_foundation_models.ipynb` | fine-tuned vs. frozen-probe vs. zero-shot (ResNet-18, SigLIP, MedSigLIP) on unfamiliar-source tumors |
 | `scripts/embed_siglip.py` | embeds all scans with a frozen SigLIP/MedSigLIP encoder plus zero-shot prompts (MedSigLIP is gated: accept the terms on Hugging Face and set `HF_TOKEN` in `.env`) |
 | `scripts/robustness.py` | retrains 3 seeds + a strict (same-patient proxy) split and recomputes the headline numbers into `results/robustness.csv` |
+| `scripts/summary_table.py` | headline table (mean ± sd over seeds) → `results/summary.md` and `figures/results_summary.png` |
 | `results/` | small result tables (robustness runs, by-eye review of missed tumors) |
 | `figures/` | plots for the write-up |
 | `features/`, `checkpoints/` | generated, gitignored |

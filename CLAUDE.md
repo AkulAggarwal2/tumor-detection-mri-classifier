@@ -8,12 +8,20 @@ The project switched from MedRedFlag LLM premise probing to brain-tumor MRI. The
 
 ## Research question
 
-What is a brain-tumor MRI classifier actually looking at, and can we steer it?
+What is a brain-tumor MRI classifier actually looking at, where does its failure come from, and can we steer it?
 
-1. **Audit + baseline (notebook 01).** Shortcut audit (image size/mode by class, metadata-only baseline), duplicate removal, ResNet-18 fine-tune, per-stage features saved.
-2. **Probing (notebook 02).** Per-stage linear probe (tumor vs. no tumor, and 4-way), plus difference-in-means directions. Compare with the metadata baseline.
-3. **Is it looking at the tumor?** Saliency (Grad-CAM) and masking: does "tumor" survive when the tumor region is blurred out, and does the model use borders or other source artefacts?
-4. **Steering.** Add the class direction to a clean scan's `layerN` activations and measure prediction flips versus steering strength. A random-direction control is required.
+| step | where | status |
+|---|---|---|
+| Shortcut + duplicate audit, dedup, ResNet-18 fine-tune | notebook 01 | done |
+| Errors by class × source (512×512 vs. other) | notebook 02 | done |
+| Per-layer probes, Grad-CAM, steering with controls, label-free test | notebook 03 | done |
+| 3 seeds + strict split | `scripts/robustness.py` → `results/robustness.csv`, `scripts/summary_table.py` → `results/summary.md`, `figures/results_summary.png` | done |
+| Fine-tuned vs. frozen probe vs. zero-shot (ResNet-18, SigLIP, MedSigLIP) | notebook 04, `scripts/embed_siglip.py` | done |
+| Figshare brain-tumor set (Cheng et al.): patient IDs + tumor masks for a patient-level split and Grad-CAM-on-tumor scoring | not started (after 12/9) | **Gate first:** 102/104 missed tumors are non-512 and Figshare is probably the 512×512 source, so its masks may cover only correctly classified tumors. Count matches before investing. |
+
+The blur-the-tumor masking test from the original plan wasn't done (no masks). Figshare may make it possible for 512×512 scans.
+
+Plan with remaining deliverables: `/Users/akulaggarwal/.claude/plans/first-outline-for-me-resilient-cosmos.md`.
 
 ## Data
 
@@ -129,7 +137,6 @@ What's robust: non-512 gliomas fail in every run (≤ 15%), steering is specific
   - Single run; the probes are deterministic given the features.
   - The prompts weren't tuned.
   - The Kaggle data is public and may be in the pretraining data.
-  - The grey bars in `figures/foundation_model_comparison.png` mean "no-tumor scans correctly called no tumor". Relabel that before using the figure.
 
 ## Conventions
 
