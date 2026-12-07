@@ -99,6 +99,38 @@ What's robust: non-512 gliomas fail in every run (≤ 15%), steering is specific
 - **Layer2 steering** is weaker (no tumor → tumor 6% at α = 1).
 - **Layer4 steering is close to trivial** (avgpool + fc are linear, so the shift goes straight to the logits). Use it only as a sanity check.
 
+### Foundation-model comparison (notebook 04, 2026-12-06)
+
+- Embeddings come from `scripts/embed_siglip.py`: `google/medsiglip-448` (gated, HAI-DEF terms; Akul has access) and `google/siglip-so400m-patch14-384` as the general-pretraining control. Same deduplicated splits and grayscale step.
+- MedGemma 2 was **not** used:
+  - Its vision encoder is the general Gemma 4 one, with no medical pretraining.
+  - The 26B model doesn't fit on the laptop.
+  - Its card recommends MedSigLIP for classification.
+  - A zero-shot MedGemma 2 E4B run is still an option.
+- Results on the same test set:
+
+| model | non-512 tumors called "no tumor" | no-tumor scans called "no tumor" | non-512 glioma type acc. | tumor vs. no-tumor AUROC, non-512 |
+|---|---|---|---|---|
+| ResNet-18 fine-tuned (checkpoint) | 0.60 | 1.00 | 0.03 | 0.951 |
+| ResNet-18 ImageNet frozen + probe | 0.51 | 0.95 | 0.16 | 0.865 |
+| SigLIP frozen + probe | 0.26 | 1.00 | 0.13 | 0.995 |
+| MedSigLIP frozen + probe | 0.37 | 1.00 | 0.03 | 0.988 |
+| SigLIP zero-shot | **0.00** | 0.87 | 0.73 | 0.988 |
+| MedSigLIP zero-shot | **0.00** | 0.73 | 0.23 | 0.984 |
+
+- **Finding:** every model whose readout is trained on the biased Kaggle labels misses unfamiliar-source tumors, whatever its pretraining (ImageNet, web, medical). Zero-shot models never see those labels and never call them "no tumor". So the shortcut comes from the training labels, not the encoder.
+- The frozen foundation encoders separate tumor from no tumor almost perfectly on these scans (AUROC ≥ 0.98). The information is there; the label-trained readout throws it away.
+- **Zero-shot can't do tumor type:**
+  - SigLIP calls most tumors glioma, and MedSigLIP calls most meningioma.
+  - Overall zero-shot accuracy is 0.56–0.59.
+  - Zero-shot also gives more false alarms on no-tumor scans (13–27%).
+- Medical pretraining (MedSigLIP) was *not* better than general SigLIP here.
+- Caveats:
+  - Single run; the probes are deterministic given the features.
+  - The prompts weren't tuned.
+  - The Kaggle data is public and may be in the pretraining data.
+  - The grey bars in `figures/foundation_model_comparison.png` mean "no-tumor scans correctly called no tumor". Relabel that before using the figure.
+
 ## Conventions
 
 - PyTorch + torchvision (`ResNet18_Weights.IMAGENET1K_V1`), on MPS (M2 Max). Use the main checkout's `.venv`.

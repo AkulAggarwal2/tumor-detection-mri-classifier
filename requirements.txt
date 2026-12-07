@@ -6,3 +6,7 @@ pillow
 scikit-learn
 matplotlib
 jupyter
+transformers==5.20.1
+sentencepiece
+protobuf
+python-dotenv
