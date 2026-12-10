@@ -54,6 +54,11 @@ def later_tables():
     readout = [[names[m], ms(fx[fx["method"] == m]["tumor_recall_non512"]), ms(fx[fx["method"] == m]["false_alarm_non512"])]
                for m in names]
 
+    fp = pd.read_csv(res / "fix_readout_probes.csv")
+    labels = {"global": "global", "threshold": "per-source threshold", "readout": "logistic readout"}
+    probes = [[f"{mod} probe, {labels[m]}", ms(g["tumor_recall_non512"]), ms(g["false_alarm_non512"])]
+              for (mod, m), g in fp.groupby(["model", "method"], sort=False)]
+
     gc = pd.read_csv(res / "gradcam_tumor.csv").query("correct_type")
     cam = [[f"{mod}, {lay}", f"{100 * g.mass_in.mean():.1f}%", f"{100 * g.other_in.mean():.1f}%", f"{100 * g.area.mean():.1f}%"]
            for (mod, lay), g in gc.groupby(["model", "layer"], sort=False)]
@@ -68,6 +73,8 @@ def later_tables():
         ("Patient-level split (3 seeds, ~490 training images)",
          ["", "patient split", "size-matched random", "full standard split"], patient),
         ("Fixing the readout (unfamiliar-source tumors, 3 seeds)", ["", "tumor recall", "false alarm"], readout),
+        ("Fixing the readout, frozen SigLIP / MedSigLIP probes (unfamiliar-source tumors, 3 seeds)",
+         ["", "tumor recall", "false alarm"], probes),
         ("Grad-CAM mass inside the tumor mask (correctly typed 512×512 tumors)",
          ["", "on tumor", "on another scan's mask", "uniform CAM"], cam),
         ("Blur-the-tumor (correctly classified 512×512 tumors)",

@@ -21,7 +21,7 @@ What is a brain-tumor MRI classifier actually looking at, where does its failure
 | Patient-level split + size-matched control | `scripts/patient_split.py` → `results/patient_split_runs.csv` | done |
 | Grad-CAM scored against tumor masks | `scripts/gradcam_tumor.py` → `results/gradcam_tumor.csv` | done |
 | Blur-the-tumor test | `scripts/blur_tumor.py` → `results/blur_tumor.csv` | done |
-| Fix the decision line (threshold, readout, rebalancing) | `scripts/fix_readout.py` → `results/fix_readout.csv` | done, except SigLIP/MedSigLIP probes (embeddings not cached) |
+| Fix the decision line (threshold, readout, rebalancing) | `scripts/fix_readout.py` → `results/fix_readout.csv` | done, including the SigLIP/MedSigLIP probes (`scripts/fix_readout_probes.py`) |
 | BraTS external test | not started | optional, see the plan |
 
 Findings from these steps are under "Added 2026-12-10" below.
@@ -163,6 +163,7 @@ What's robust: non-512 gliomas fail in every run (≤ 15%), steering is specific
 - **Grad-CAM vs. tumor masks** (901 masked test tumors, true-class CAM, notebook checkpoint): CAM mass inside the tumor is 0.036 at layer4 against 0.031 for masks borrowed from other scans (head-centred bias alone), so layer4 isn't tumor-specific. Layer3 (14×14) gets 0.056 vs. 0.023, mostly meningioma (+0.116); glioma +0.024, pituitary 0. The patient-split model shows no localisation. Covers 512×512 tumors only.
 - **Blur-the-tumor** (889 correct masked tumors): replacing the tumor with a ring-mean fill drops the true-class probability by 0.124 and flips 12.4% of predictions (controls: mirrored/other-scan mask ≈ 0.007, ≤ 0.6%). Meningioma flips 60%; glioma 0.6%; pituitary 0%. Removal almost never gives "no tumor" (≤ 0.1%), so the tumor-vs-healthy call rests on other cues, while the type depends on the tumor.
 - **Fixing the readout** (403 non-512 test scans, 3 seeds, 5-fold GroupKFold with corr ≥ 0.95 groups): non-512 tumor recall / false alarm is 0.594 / 0.001 with the global threshold, **0.912 / 0.065** with a threshold fit on the other folds, **0.939 / 0.033** with a logistic readout on layer4 features. Source-balanced retraining gives 0.602 / 0.001, with non-512 glioma still ≤ 0.15 because Training has no non-512 glioma. The fit uses labelled non-512 test scans from other folds, so it's not a deployable fix: the fix has to be data.
+- **Same fix on the frozen encoders** (`scripts/fix_readout_probes.py` → `results/fix_readout_probes.csv`, same folds, 3 seeds): non-512 tumor recall / false alarm is 77.5% / 0.6% (SigLIP) and 69.6% / 0.1% (MedSigLIP) with the probe's own call, 95.9% / 3.1% and 96.7% / 6.6% with a cross-validated threshold, 98.2% / 4.7% and 100% / 3.4% with a logistic readout on the embeddings. The global rows match notebook 04's seeded probes. Medical pretraining makes no difference. The readout and threshold rows don't depend much on the training seed, so their sd understates the uncertainty. Same caveat: the fit uses labelled non-512 test scans from other folds.
 - Kaggle counts before dedup (512×512 / other), Training: glioma 1400/0, meningioma 1267/133, pituitary 1328/72, notumor 17/1383. Source and label are almost perfectly confounded.
 
 ## Conventions

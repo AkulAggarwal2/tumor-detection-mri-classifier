@@ -28,6 +28,17 @@
 | Logistic readout on layer4 (cross-validated) | 93.9 ± 1.2% | 3.3 ± 0.7% |
 | Source-rebalanced retraining | 60.2 ± 4.2% | 0.1 ± 0.2% |
 
+**Fixing the readout, frozen SigLIP / MedSigLIP probes (unfamiliar-source tumors, 3 seeds)**
+
+|  | tumor recall | false alarm |
+|---|---|---|
+| siglip probe, global | 77.5 ± 3.0% | 0.6 ± 0.2% |
+| siglip probe, per-source threshold | 95.9 ± 0.0% | 3.1 ± 1.4% |
+| siglip probe, logistic readout | 98.2 ± 0.0% | 4.7 ± 0.0% |
+| medsiglip probe, global | 69.6 ± 8.2% | 0.1 ± 0.2% |
+| medsiglip probe, per-source threshold | 96.7 ± 0.7% | 6.6 ± 2.6% |
+| medsiglip probe, logistic readout | 100.0 ± 0.0% | 3.4 ± 0.0% |
+
 **Grad-CAM mass inside the tumor mask (correctly typed 512×512 tumors)**
 
 |  | on tumor | on another scan's mask | uniform CAM |
