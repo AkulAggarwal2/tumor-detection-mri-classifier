@@ -17,9 +17,14 @@ What is a brain-tumor MRI classifier actually looking at, where does its failure
 | Per-layer probes, Grad-CAM, steering with controls, label-free test | notebook 03 | done |
 | 3 seeds + strict split | `scripts/robustness.py` → `results/robustness.csv`, `scripts/summary_table.py` → `results/summary.md`, `figures/results_summary.png` | done |
 | Fine-tuned vs. frozen probe vs. zero-shot (ResNet-18, SigLIP, MedSigLIP) | notebook 04, `scripts/embed_siglip.py` | done |
-| Figshare brain-tumor set (Cheng et al.): patient IDs + tumor masks for a patient-level split and Grad-CAM-on-tumor scoring | not started (after 12/9) | **Gate first:** 102/104 missed tumors are non-512 and Figshare is probably the 512×512 source, so its masks may cover only correctly classified tumors. Count matches before investing. |
+| Figshare gate: match Kaggle to Figshare slices (patient IDs + tumor masks) | `scripts/figshare_match.py` → `results/figshare_matches.csv` | done (0 of 104 missed tumors match) |
+| Patient-level split + size-matched control | `scripts/patient_split.py` → `results/patient_split_runs.csv` | done |
+| Grad-CAM scored against tumor masks | `scripts/gradcam_tumor.py` → `results/gradcam_tumor.csv` | done |
+| Blur-the-tumor test | `scripts/blur_tumor.py` → `results/blur_tumor.csv` | done |
+| Fix the decision line (threshold, readout, rebalancing) | `scripts/fix_readout.py` → `results/fix_readout.csv` | done, except SigLIP/MedSigLIP probes (embeddings not cached) |
+| BraTS external test | not started | optional, see the plan |
 
-The blur-the-tumor masking test from the original plan wasn't done (no masks). Figshare may make it possible for 512×512 scans.
+Findings from these steps are under "Added 2026-12-10" below.
 
 Plan with remaining deliverables: `/Users/akulaggarwal/.claude/plans/first-outline-for-me-resilient-cosmos.md`.
 
@@ -34,7 +39,8 @@ Plan with remaining deliverables: `/Users/akulaggarwal/.claude/plans/first-outli
   - 32×32 thumbnail correlation ≥ 0.99 counts as the same image (thresholds checked by eye, see `figures/duplicate_pairs.png`).
   - Label-conflict groups are dropped.
   - A Training copy of a Testing image is dropped.
-- No patient IDs, so adjacent slices of one patient (corr 0.95–0.99, ~1,900 Training images with a Testing neighbour) still cross splits. `bm.drop_test_neighbours` (strict split) drops them as well (970 more Training images). With one seed, test accuracy didn't drop (0.933), so same-patient leakage doesn't seem to inflate it much.
+- No patient IDs, so adjacent slices of one patient (corr 0.95–0.99, ~1,900 Training images with a Testing neighbour) still cross splits. `bm.drop_test_neighbours` (strict split) drops them as well (970 more Training images). With one seed, test accuracy didn't drop (0.933), but that proxy was too weak: real Figshare patient IDs show far more leakage (see "Added 2026-12-10").
+- Figshare (Cheng et al.), downloaded 2026-12-10 to `data/figshare/` (gitignored, MD5s checked): 3,064 512×512 slices, 233 patients, glioma/meningioma/pituitary only, with tumor masks. `.mat` files are v7.3 (need `h5py`).
 
 ## Results so far (2026-12-06)
 
@@ -142,6 +148,22 @@ What's robust: non-512 gliomas fail in every run (≤ 15%), steering is specific
   - Non-512 tumors called "no": 12%. But 512×512 tumors called "tumor": only 48%, and 46% of healthy scans called "tumor". AUROC 0.86 (non-512 tumors vs. no tumor), 0.70 over all scored scans.
   - Its errors run *opposite* to the shortcut (better on unfamiliar sources), consistent with "the shortcut comes from the labels", but it's a weak classifier: misses most pituitary tumors, answers "glioma" for most scans including healthy ones (type acc. 0.37).
   - Caveats: one prompt per question, overconfident (probabilities near 0/1), ~11 s per scan on MPS.
+
+### Added 2026-12-10 (Figshare, readout fix)
+
+- **Figshare gate:** 0 of the 104 missed tumors match a Figshare slice, so masks can't explain the misses. 4,833 Kaggle images (pre-dedup) match 3,038 Figshare slices from all 233 patients; labels agree 99.7%. Matches use thumbnail corr ≥ 0.99 over 8 orientations.
+- **Patient leakage is large.** 209 of 233 patients have slices in both Training and Testing. A patient-level split (`bm.patient_ids`, `bm.patient_split`; same test set, Training loses every image of a test patient) leaves 490 train + 85 val images. 3 seeds, mean ± sd:
+
+| | patient split | size-matched random | full standard |
+|---|---|---|---|
+| test acc | 0.623 ± 0.019 | 0.754 ± 0.010 | 0.928 ± 0.005 |
+| 512×512 tumor acc | 0.593 ± 0.022 | 0.811 ± 0.015 | 0.988 ± 0.003 |
+
+  Less data costs ~17 points, and removing shared patients ~13 more (mostly 512×512 tumors). The control matches class counts but not source, so non-512 meningioma isn't comparable (0.40 vs. 0.05). Seeds share most of their training images, so the sd understates the uncertainty. The old claim that leakage barely matters is withdrawn.
+- **Grad-CAM vs. tumor masks** (901 masked test tumors, true-class CAM, notebook checkpoint): CAM mass inside the tumor is 0.036 at layer4 against 0.031 for masks borrowed from other scans (head-centred bias alone), so layer4 isn't tumor-specific. Layer3 (14×14) gets 0.056 vs. 0.023, mostly meningioma (+0.116); glioma +0.024, pituitary 0. The patient-split model shows no localisation. Covers 512×512 tumors only.
+- **Blur-the-tumor** (889 correct masked tumors): replacing the tumor with a ring-mean fill drops the true-class probability by 0.124 and flips 12.4% of predictions (controls: mirrored/other-scan mask ≈ 0.007, ≤ 0.6%). Meningioma flips 60%; glioma 0.6%; pituitary 0%. Removal almost never gives "no tumor" (≤ 0.1%), so the tumor-vs-healthy call rests on other cues, while the type depends on the tumor.
+- **Fixing the readout** (403 non-512 test scans, 3 seeds, 5-fold GroupKFold with corr ≥ 0.95 groups): non-512 tumor recall / false alarm is 0.594 / 0.001 with the global threshold, **0.912 / 0.065** with a threshold fit on the other folds, **0.939 / 0.033** with a logistic readout on layer4 features. Source-balanced retraining gives 0.602 / 0.001, with non-512 glioma still ≤ 0.15 because Training has no non-512 glioma. The fit uses labelled non-512 test scans from other folds, so it's not a deployable fix: the fix has to be data.
+- Kaggle counts before dedup (512×512 / other), Training: glioma 1400/0, meningioma 1267/133, pituitary 1328/72, notumor 17/1383. Source and label are almost perfectly confounded.
 
 ## Conventions
 
