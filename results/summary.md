@@ -11,3 +11,39 @@
 |   shuffled-label control | 21.9% ± 9.5% | 13.9% |
 | Steering: healthy scans flipped to tumor | 18.5% ± 4.3% | 13.1% |
 |   shuffled-label control | 1.7% ± 2.4% | 1.3% |
+
+**Patient-level split (3 seeds, ~490 training images)**
+
+|  | patient split | size-matched random | full standard split |
+|---|---|---|---|
+| Test accuracy | 62.3 ± 1.9% | 75.4 ± 1.0% | 92.8 ± 0.5% |
+| Accuracy, 512×512 tumors | 59.3 ± 2.2% | 81.1 ± 1.5% | 98.8 ± 0.3% |
+
+**Fixing the readout (unfamiliar-source tumors, 3 seeds)**
+
+|  | tumor recall | false alarm |
+|---|---|---|
+| Global threshold (as shipped) | 59.4 ± 2.7% | 0.1 ± 0.2% |
+| Per-source threshold (cross-validated) | 91.2 ± 1.6% | 6.4 ± 2.4% |
+| Logistic readout on layer4 (cross-validated) | 93.9 ± 1.2% | 3.3 ± 0.7% |
+| Source-rebalanced retraining | 60.2 ± 4.2% | 0.1 ± 0.2% |
+
+**Grad-CAM mass inside the tumor mask (correctly typed 512×512 tumors)**
+
+|  | on tumor | on another scan's mask | uniform CAM |
+|---|---|---|---|
+| notebook checkpoint, layer4 | 3.6% | 3.1% | 1.5% |
+| notebook checkpoint, layer3 | 5.6% | 2.3% | 1.5% |
+| patient-split seed 0, layer4 | 3.8% | 3.5% | 1.7% |
+| patient-split seed 0, layer3 | 2.8% | 2.3% | 1.7% |
+
+**Blur-the-tumor (correctly classified 512×512 tumors)**
+
+|  | drop in p(true class) | prediction flipped | flipped to no tumor |
+|---|---|---|---|
+| Blur: the tumor | 4.2 pts | 3.7% | 0.0% |
+| Blur: mirrored region (control) | 0.9 pts | 1.1% | 0.0% |
+| Blur: another scan's region (control) | 0.7 pts | 0.3% | 0.0% |
+| Ring-mean fill: the tumor | 12.4 pts | 12.4% | 0.1% |
+| Ring-mean fill: mirrored region (control) | 0.8 pts | 0.6% | 0.0% |
+| Ring-mean fill: another scan's region (control) | 0.7 pts | 0.6% | 0.0% |
