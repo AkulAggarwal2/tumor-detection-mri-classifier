@@ -45,8 +45,12 @@ def later_tables():
     res = REPO / "results"
     ps = pd.read_csv(res / "patient_split_runs.csv")
     full = pd.read_csv(res / "robustness.csv").query("split == 'standard'")
-    patient = [[label, ms(ps[ps["split"] == "patient"][c]), ms(ps[ps["split"] == "size_matched_random"][c]), ms(full[c])]
-               for c, label in [("test_acc", "Test accuracy"), ("acc_tumor_512", "Accuracy, 512×512 tumors")]]
+    sm = pd.read_csv(res / "patient_split_source_matched.csv")
+    patient = [[label, ms(ps[ps["split"] == "patient"][c]), ms(ps[ps["split"] == "size_matched_random"][c]),
+                ms(sm[c]), ms(full[c])]
+               for c, label in [("test_acc", "Test accuracy"), ("acc_tumor_512", "Accuracy, 512×512 tumors"),
+                                ("acc_glioma_non512", "Accuracy, unfamiliar-source gliomas"),
+                                ("acc_meningioma_non512", "Accuracy, unfamiliar-source meningiomas")]]
 
     fx = pd.read_csv(res / "fix_readout.csv")
     names = {"global": "Global threshold (as shipped)", "threshold": "Per-source threshold (cross-validated)",
@@ -71,7 +75,7 @@ def later_tables():
 
     return [
         ("Patient-level split (3 seeds, ~490 training images)",
-         ["", "patient split", "size-matched random", "full standard split"], patient),
+         ["", "patient split", "class-matched random", "class+source-matched random", "full standard split"], patient),
         ("Fixing the readout (unfamiliar-source tumors, 3 seeds)", ["", "tumor recall", "false alarm"], readout),
         ("Fixing the readout, frozen SigLIP / MedSigLIP probes (unfamiliar-source tumors, 3 seeds)",
          ["", "tumor recall", "false alarm"], probes),

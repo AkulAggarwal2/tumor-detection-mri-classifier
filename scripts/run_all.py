@@ -79,6 +79,8 @@ STAGES = [
            what="match Kaggle to Figshare slices (patient IDs, masks); Figshare must be unzipped into data/figshare/x_*/"),
     script("patient_split", outputs=["results/patient_split_runs.csv", "results/patient_split.csv"],
            needs=["results/figshare_matches.csv"], what="patient-level split + size-matched control (3 seeds)"),
+    script("patient_split_source_matched", outputs=["results/patient_split_source_matched.csv"],
+           needs=["results/figshare_matches.csv"], what="control matching class x source counts of the patient split (3 seeds)"),
     script("gradcam_tumor", outputs=["results/gradcam_tumor.csv", "figures/gradcam_tumor_overlap.png"],
            needs=["results/figshare_matches.csv", "data/figshare", "checkpoints/resnet18_best.pt"], what="Grad-CAM vs. tumor masks"),
     script("blur_tumor", outputs=["results/blur_tumor.csv"],
@@ -86,7 +88,8 @@ STAGES = [
     script("fix_readout", outputs=["results/fix_readout.csv"], what="threshold / readout / rebalancing on the ResNet (3 seeds, ~25 min)"),
     script("fix_readout_probes", outputs=["results/fix_readout_probes.csv"],
            needs=["features/siglip.npz", "features/medsiglip.npz"], what="same readout fixes on SigLIP / MedSigLIP probes"),
-    script("summary_table", outputs=[], needs=["results/robustness.csv", "results/patient_split_runs.csv", "results/fix_readout.csv",
+    script("summary_table", outputs=[], needs=["results/robustness.csv", "results/patient_split_runs.csv", "results/patient_split_source_matched.csv",
+                                                "results/fix_readout.csv",
                                                 "results/fix_readout_probes.csv", "results/gradcam_tumor.csv", "results/blur_tumor.csv"],
            what="results/summary.md + summary figures (always re-run, cheap)"),
 ]

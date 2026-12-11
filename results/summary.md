@@ -14,10 +14,12 @@
 
 **Patient-level split (3 seeds, ~490 training images)**
 
-|  | patient split | size-matched random | full standard split |
-|---|---|---|---|
-| Test accuracy | 62.3 ± 1.9% | 75.4 ± 1.0% | 92.8 ± 0.5% |
-| Accuracy, 512×512 tumors | 59.3 ± 2.2% | 81.1 ± 1.5% | 98.8 ± 0.3% |
+|  | patient split | class-matched random | class+source-matched random | full standard split |
+|---|---|---|---|---|
+| Test accuracy | 62.3 ± 1.9% | 75.4 ± 1.0% | 66.3 ± 1.2% | 92.8 ± 0.5% |
+| Accuracy, 512×512 tumors | 59.3 ± 2.2% | 81.1 ± 1.5% | 63.0 ± 1.2% | 98.8 ± 0.3% |
+| Accuracy, unfamiliar-source gliomas | 2.2 ± 2.5% | 3.2 ± 0.0% | 3.8 ± 0.9% | 9.1 ± 0.9% |
+| Accuracy, unfamiliar-source meningiomas | 39.7 ± 5.8% | 4.7 ± 2.1% | 57.7 ± 6.7% | 68.3 ± 4.7% |
 
 **Fixing the readout (unfamiliar-source tumors, 3 seeds)**
 
