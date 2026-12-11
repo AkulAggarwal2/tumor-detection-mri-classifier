@@ -18,3 +18,4 @@ __pycache__/
 
 # Executed copies of the notebooks (scripts/run_all.py)
 results/notebook_runs/
+writeup/code.zip
