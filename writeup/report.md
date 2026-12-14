@@ -164,7 +164,7 @@ Practical advice: audit sources and patients before trusting a benchmark; report
 - Cheng, J., Huang, W., Cao, S., Yang, R., Yang, W., Yun, Z., Wang, Z., Feng, Q. Enhanced Performance of Brain Tumor Classification via Tumor Region Augmentation and Partition. PLoS ONE 10(10): e0140381, 2015. Dataset: Cheng, J., brain tumor dataset, Figshare, doi:10.6084/m9.figshare.1512427 (3,064 T1-weighted contrast-enhanced slices from 233 patients, with tumor masks and patient IDs).
 - DeGrave, A. J., Janizek, J. D., Lee, S.-I. AI for radiographic COVID-19 detection selects shortcuts over signal. Nature Machine Intelligence 3, 610–619, 2021. doi:10.1038/s42256-021-00338-7.
 - He, K., Zhang, X., Ren, S., Sun, J. Deep Residual Learning for Image Recognition. CVPR 2016.
-- Kaggle "Brain Tumor MRI Dataset" (glioma, meningioma, pituitary, no tumor), the copy used here has 7,200 images (1,400 per class in Training, 400 in Testing).
+- Nickparvar, M. Brain Tumor MRI Dataset. Kaggle, https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset (CC BY 4.0). The version used here has 7,200 images in four classes (1,400 per class in Training, 400 in Testing); the page was last updated in early 2026 and was accessed in December 2026.
 - Li, X., Oluwadare, S. Duplicate- and Patient-Overlap Leakage in Brain MRI Tumor Classification: A Multi-Model Evaluation. arXiv:2611.28161, November 2026.
 - Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., Batra, D. Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization. ICCV 2017.
 - Sellergren, A. et al. MedGemma Technical Report. arXiv:2507.05201, 2025. MedSigLIP is documented in the same report and in the `google/medsiglip-448` model card (Health AI Developer Foundations terms).

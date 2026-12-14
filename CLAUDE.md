@@ -30,7 +30,7 @@ Plan with remaining deliverables: `/Users/akulaggarwal/.claude/plans/first-outli
 
 ## Data
 
-- Kaggle Brain Tumor MRI dataset: `data/archive/{Training,Testing}/{glioma,meningioma,notumor,pituitary}/*.jpg`, 1400/400 per class. In the worktree, `data/archive` is a symlink to the main checkout's `data/archive`. `BRAIN_MRI_DIR` overrides it. **Never commit data.**
+- Kaggle Brain Tumor MRI dataset (Masoud Nickparvar, CC BY 4.0, the 7,200-image version; confirmed on the Kaggle page 2026-12-14): `data/archive/{Training,Testing}/{glioma,meningioma,notumor,pituitary}/*.jpg`, 1400/400 per class. In the worktree, `data/archive` is a symlink to the main checkout's `data/archive`. `BRAIN_MRI_DIR` overrides it. **Never commit data.**
 - Known issues (found 2026-12-06):
   - `notumor` comes from different sources than the tumor classes: mostly RGB and odd sizes, while glioma is all 512×512.
   - Many duplicates. Dedup (notebook 01) removed 808 Training copies of Testing images, 573 within-split copies, and 10 images in label-conflict groups: 7,200 → 5,809 images. `notumor` training dropped to 411.
