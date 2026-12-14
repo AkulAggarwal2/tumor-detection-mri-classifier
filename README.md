@@ -48,7 +48,7 @@ It executes notebooks 01–04 (copies go to `results/notebook_runs/`, so the com
 | `scripts/patient_split.py` | patient-level split plus a size-matched control → `results/patient_split_runs.csv` |
 | `scripts/gradcam_tumor.py`, `scripts/blur_tumor.py` | Grad-CAM scored against tumor masks; blur-the-tumor test |
 | `scripts/fix_readout.py`, `scripts/fix_readout_probes.py` | recalibrating the readout (threshold, logistic readout, source rebalancing) on the ResNet and on the SigLIP / MedSigLIP probes |
-| `results/` | small result tables (robustness runs, by-eye review of missed tumors) |
+| `results/` | small result tables (robustness runs, patient split, readout fix, Grad-CAM and blur results) |
 | `figures/` | plots for the write-up |
 | `features/`, `checkpoints/` | generated, gitignored |
 | `data/` | dataset, gitignored, never committed |

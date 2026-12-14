@@ -27,7 +27,7 @@ The main contribution is not a better classifier. It is a careful accounting of 
 
 *Table 1. Image counts by class and source (512×512 or other), before deduplication.*
 
-**Audit.** The dataset has many duplicates. Using 32×32 thumbnail correlation ≥ 0.99 as "same image" (checked by eye, Figure 1), I removed 808 Training copies of Testing images, 573 within-split copies and 10 images in label-conflict groups: 7,200 → 5,809 images, with "no tumor" in Training falling to 411. A strict variant also drops Training images with correlation ≥ 0.95 to any Testing image (970 more). A by-eye review of the 104 missed tumors from the first run (one reviewer, thumbnails) found 6 that look like CT rather than MRI and 5 with no obvious tumor; the remaining 93 are MRI with a visible tumor. This review is unverified (Limitations).
+**Audit.** The dataset has many duplicates. Using 32×32 thumbnail correlation ≥ 0.99 as "same image" (checked by eye, Figure 1), I removed 808 Training copies of Testing images, 573 within-split copies and 10 images in label-conflict groups: 7,200 → 5,809 images, with "no tumor" in Training falling to 411. A strict variant also drops Training images with correlation ≥ 0.95 to any Testing image (970 more). A few "tumor" images look like CT rather than MRI; I did not review them systematically (Limitations).
 
 ![Duplicate pairs found by thumbnail correlation.](../figures/duplicate_pairs.png){width=70%}
 
@@ -144,7 +144,7 @@ I then removed the tumor. For 889 correctly classified masked tumors, I replaced
 
 - **Source and label are confounded.** I cannot separate scanner, site and protocol; "source" stands for all of them, and size is only a proxy.
 - **Patient IDs are partial.** Only the 4,833 Kaggle images matched to Figshare have real IDs. Other images get a proxy group from thumbnail correlation, which is weaker than the real IDs, as Section 3.5 shows.
-- **The CT review is a single reviewer on thumbnails.** Six of 104 missed tumors look like CT and 5 show no obvious tumor; I have not verified this.
+- **Some images may not be MRI.** At least one "meningioma" the model misses looks like a CT scan. I did not review the data for this, and neither I nor the reviewer of this report is a clinician, so the labels are taken as given.
 - **The readout fixes use labelled test-source scans.** They are cross-validated, but they tell us what data would help, not what is deployable.
 - **The seeds are not independent.** They share most of their training images, especially in the patient-split experiments, so the standard deviations are lower bounds.
 - **Public data may be in the foundation models' pretraining.** The Kaggle images are public, and SigLIP, MedSigLIP and MedGemma may have seen them.
@@ -157,7 +157,7 @@ On the Kaggle brain-tumor benchmark, accuracy mostly measures how well a model r
 
 Practical advice: audit sources and patients before trusting a benchmark; report accuracy by source; calibrate the readout on data from each new site.
 
-**Future work.** (1) An external test on BraTS, a fourth source with gliomas from other hospitals (it needs registration and a data-use agreement). (2) Healthy controls from a second scanner, for example IXI, to break the confound from the "no tumor" side. (3) A verified CT-vs-MRI review. (4) Patient-level cross-validation with independent seeds, to put proper error bars on the leakage estimate.
+**Future work.** (1) An external test on BraTS, a fourth source with gliomas from other hospitals (it needs registration and a data-use agreement). (2) Healthy controls from a second scanner, for example IXI, to break the confound from the "no tumor" side. (3) Patient-level cross-validation with independent seeds, to put proper error bars on the leakage estimate.
 
 ## References
 

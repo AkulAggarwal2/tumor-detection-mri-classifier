@@ -18,7 +18,7 @@ Numbers to quote come from `results/summary.md` (mean ± sd over 3 seeds), not f
 
 ## 2. Data and setup
 - Kaggle Brain Tumor MRI; source/label confound table (512×512 vs. other, per class, Training vs. Testing). **Table 1.**
-- Audit: duplicates and dedup rule (7,200 → 5,809), CT-like images (6 of 104 by eye, pending the user's review). `figures/duplicate_pairs.png`.
+- Audit: duplicates and dedup rule (7,200 → 5,809), a few CT-like images (not systematically reviewed). `figures/duplicate_pairs.png`.
 - Models: ResNet-18 fine-tuned (8 epochs, grayscale/224 preprocessing), frozen SigLIP and MedSigLIP probes, zero-shot SigLIP/MedSigLIP/MedGemma E4B.
 - Evaluation: 3 seeds, strict split, Figshare patient IDs and masks.
 - Reproduction: `scripts/run_all.py`.
@@ -39,7 +39,7 @@ Discussion points: what would count as a deployable fix; why zero-shot's 0% miss
 ## 4. Limitations
 - Source and label almost perfectly confounded, so "source" can't be separated from "scanner/site/protocol".
 - Patient IDs only via Figshare matching (4,833 of the Kaggle images); the rest use a correlation proxy.
-- CT-like images, by one reviewer, from thumbnails.
+- Some images may be CT, not MRI; no systematic review, labels taken as given.
 - Readout-fix numbers fit on labelled test-source scans; seeds share most of their training data, so sd understates uncertainty.
 - Public data may be in the pretraining of SigLIP/MedSigLIP/MedGemma.
 - Grad-CAM and blur cover 512×512 tumors only (Figshare masks).
@@ -51,7 +51,7 @@ Discussion points: what would count as a deployable fix; why zero-shot's 0% miss
 ## Appendix and checklist
 - Code zip and README (`scripts/run_all.py`).
 - PDF figures: re-render at print size; check every figure is cited in the text.
-- Before submitting: finish the CT review, re-run `scripts/fix_readout.py`, check all numbers against `results/summary.md`.
+- Before submitting: check all numbers against `results/summary.md`.
 
 ## Rough schedule
 | day | work |

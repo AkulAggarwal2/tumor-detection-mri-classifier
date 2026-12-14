@@ -34,7 +34,7 @@ Plan with remaining deliverables: `/Users/akulaggarwal/.claude/plans/first-outli
 - Known issues (found 2026-12-06):
   - `notumor` comes from different sources than the tumor classes: mostly RGB and odd sizes, while glioma is all 512×512.
   - Many duplicates. Dedup (notebook 01) removed 808 Training copies of Testing images, 573 within-split copies, and 10 images in label-conflict groups: 7,200 → 5,809 images. `notumor` training dropped to 411.
-  - Some "tumor" images are CT, not MRI. In a by-eye review of the 104 missed tumors (one reviewer, thumbnails; `results/missed_tumors_review.csv`), 6 look like CT and in 5 no tumor was obvious. The other 93 are MRI with a visible tumor. **Akul to verify.**
+  - Some "tumor" images are CT, not MRI. At least one missed "meningioma" is clearly CT. There is no systematic review: Akul isn't a clinician and the by-eye review file was dropped on 2026-12-14, so the labels are taken as given and this is only stated as a limit.
 - Dedup rule (`bm.deduplicate`):
   - 32×32 thumbnail correlation ≥ 0.99 counts as the same image (thresholds checked by eye, see `figures/duplicate_pairs.png`).
   - Label-conflict groups are dropped.
