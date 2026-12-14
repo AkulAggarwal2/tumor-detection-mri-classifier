@@ -16,7 +16,9 @@ I ask three questions. **What is the classifier looking at?** I check this with 
 
 The main contribution is not a better classifier. It is a careful accounting of one dataset's failure mode, with controls at each step: shuffled-label steering directions, borrowed masks for Grad-CAM, a source-matched control for the patient split, and three seeds throughout.
 
-## 2. Data and experimental setup
+**Relation to the proposal.** My proposal was about premise probing in a language model (MedRedFlag). With Prof. Wallace's approval on December 6, I changed the topic to a brain-tumor MRI classifier. The central question carries over: does a network represent something it does not act on? Here, the missed tumors are represented but called "no tumor".
+
+## 2. Experimental setup
 
 **Data.** The Kaggle dataset has 7,200 images in Training and Testing folders, about 1,400 and 400 per class. Image size is a strong proxy for source. Table 1 gives the counts before deduplication: every training glioma is 512×512, and almost every training "no tumor" image is a different size. Source and label are therefore almost perfectly confounded, and a model can score well by recognising the source.
 
