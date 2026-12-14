@@ -33,7 +33,7 @@ The main contribution is not a better classifier. It is a careful accounting of 
 
 **Models.** The main model is an ImageNet-pretrained ResNet-18 fine-tuned for 8 epochs. Every image is converted to grayscale, replicated to 3 channels, resized to 224 and normalised, so colour mode and size do not leak the source directly. I also use frozen SigLIP (`siglip-so400m-patch14-384`) and MedSigLIP (`medsiglip-448`) encoders with a logistic-regression probe, the same two used zero-shot with text prompts, and MedGemma 2 E4B zero-shot on a 606-scan subset. All trained results are means over three seeds that vary the train/validation split and the initialisation, plus one run on the strict split.
 
-**Patient IDs and masks.** The Figshare brain-tumor dataset (Cheng et al.) has 3,064 slices from 233 patients with tumor masks, covering glioma, meningioma and pituitary tumors only. I matched Kaggle images to Figshare slices by thumbnail correlation ≥ 0.99 over the 8 flips and rotations of a square image. 4,833 Kaggle images match 3,038 Figshare slices from all 233 patients, and labels agree 99.7% of the time. None of the 104 missed tumors match, because they come from a different source, so masks explain nothing about the misses; masks are used for the 512×512 tumors only.
+**Patient IDs and masks.** The Figshare brain-tumor dataset (Cheng et al., 2015) has 3,064 slices from 233 patients with tumor masks, covering glioma, meningioma and pituitary tumors only. I matched Kaggle images to Figshare slices by thumbnail correlation ≥ 0.99 over the 8 flips and rotations of a square image. 4,833 Kaggle images match 3,038 Figshare slices from all 233 patients, and labels agree 99.7% of the time. None of the 104 missed tumors match, because they come from a different source, so masks explain nothing about the misses; masks are used for the 512×512 tumors only.
 
 **Reproduction.** `scripts/run_all.py` runs every stage in dependency order from the notebooks and scripts in the repository.
 
@@ -119,7 +119,7 @@ Of the 233 Figshare patients, 209 have slices in both Training and Testing, so a
 
 *Table 5. Patient split and two same-size controls, three seeds.*
 
-The first control matches only class counts, and it looks as if leakage costs 13 points. It is misleading: the patient split loses almost all unfamiliar-source images, so a control with the same class counts keeps a different source mix. Matching class and source counts leaves a 4-point gap (66.3% vs. 62.3% overall, 63.0% vs. 59.3% on 512×512 tumors). Most of the 30-point drop from the full split comes from training on 490 images with this source mix. Leakage inflates accuracy, but by a few points. The seeds share most of their training images, so the sd understates the uncertainty, and I would not quote the 4 points to better than a few points. This also corrects an earlier version of my analysis, which used the thumbnail-correlation proxy alone and concluded that leakage did not matter.
+The first control matches only class counts, and it looks as if leakage costs 13 points. It is misleading: the patient split loses almost all unfamiliar-source images, so a control with the same class counts keeps a different source mix. Matching class and source counts leaves a 4-point gap (66.3% vs. 62.3% overall, 63.0% vs. 59.3% on 512×512 tumors). Most of the 30-point drop from the full split comes from training on 490 images with this source mix. Leakage inflates accuracy, but by a few points, in line with Li and Oluwadare (2026), who report image-level balanced accuracy 3.2 to 4.6 points above patient-disjoint evaluation on the same Figshare dataset. The seeds share most of their training images, so the sd understates the uncertainty, and I would not quote the 4 points to better than a few points. This also corrects an earlier version of my analysis, which used the thumbnail-correlation proxy alone and concluded that leakage did not matter.
 
 ### 3.6 Where does the model look?
 
@@ -161,10 +161,11 @@ Practical advice: audit sources and patients before trusting a benchmark; report
 
 ## References
 
-- Cheng, J. et al. Brain tumor dataset (Figshare, article 1512427). Tumor masks and patient IDs for 3,064 T1-weighted contrast-enhanced slices from 233 patients, two Chinese hospitals, 2005–2010.
-- Kaggle Brain Tumor MRI Dataset (glioma, meningioma, pituitary, no tumor).
-- He, K. et al. Deep Residual Learning for Image Recognition. CVPR 2016.
-- Selvaraju, R. R. et al. Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization. ICCV 2017.
-- Zhai, X. et al. Sigmoid Loss for Language Image Pre-Training (SigLIP). ICCV 2023.
-- Google Health AI. MedSigLIP and MedGemma model cards (Hugging Face).
-- DeGrave, A. J., Janizek, J. D., Lee, S.-I. AI for radiographic COVID-19 detection selects shortcuts over signal. Nature Machine Intelligence, 2021.
+- Cheng, J., Huang, W., Cao, S., Yang, R., Yang, W., Yun, Z., Wang, Z., Feng, Q. Enhanced Performance of Brain Tumor Classification via Tumor Region Augmentation and Partition. PLoS ONE 10(10): e0140381, 2015. Dataset: Cheng, J., brain tumor dataset, Figshare, doi:10.6084/m9.figshare.1512427 (3,064 T1-weighted contrast-enhanced slices from 233 patients, with tumor masks and patient IDs).
+- DeGrave, A. J., Janizek, J. D., Lee, S.-I. AI for radiographic COVID-19 detection selects shortcuts over signal. Nature Machine Intelligence 3, 610–619, 2021. doi:10.1038/s42256-021-00338-7.
+- He, K., Zhang, X., Ren, S., Sun, J. Deep Residual Learning for Image Recognition. CVPR 2016.
+- Kaggle "Brain Tumor MRI Dataset" (glioma, meningioma, pituitary, no tumor), the copy used here has 7,200 images (1,400 per class in Training, 400 in Testing).
+- Li, X., Oluwadare, S. Duplicate- and Patient-Overlap Leakage in Brain MRI Tumor Classification: A Multi-Model Evaluation. arXiv:2611.28161, November 2026.
+- Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., Batra, D. Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization. ICCV 2017.
+- Sellergren, A. et al. MedGemma Technical Report. arXiv:2507.05201, 2025. MedSigLIP is documented in the same report and in the `google/medsiglip-448` model card (Health AI Developer Foundations terms).
+- Zhai, X., Mustafa, B., Kolesnikov, A., Beyer, L. Sigmoid Loss for Language Image Pre-Training. ICCV 2023.
