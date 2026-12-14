@@ -16,8 +16,6 @@ I ask three questions. **What is the classifier looking at?** I check this with 
 
 The main contribution is not a better classifier. It is a careful accounting of one dataset's failure mode, with controls at each step: shuffled-label steering directions, borrowed masks for Grad-CAM, a source-matched control for the patient split, and three seeds throughout.
 
-**Relation to the proposal.** My proposal was about premise probing in a language model (MedRedFlag). With Prof. Wallace's approval on December 6, I changed the topic to a brain-tumor MRI classifier. The central question carries over: does a network represent something it does not act on? Here, the missed tumors are represented but called "no tumor".
-
 ## 2. Experimental setup
 
 **Data.** The Kaggle dataset has 7,200 images in Training and Testing folders, about 1,400 and 400 per class. Image size is a strong proxy for source. Table 1 gives the counts before deduplication: every training glioma is 512×512, and almost every training "no tumor" image is a different size. Source and label are therefore almost perfectly confounded, and a model can score well by recognising the source.
@@ -31,7 +29,7 @@ The main contribution is not a better classifier. It is a careful accounting of 
 
 **Audit.** The dataset has many duplicates. Using 32×32 thumbnail correlation ≥ 0.99 as "same image" (checked by eye, Figure 1), I removed 808 Training copies of Testing images, 573 within-split copies and 10 images in label-conflict groups: 7,200 → 5,809 images, with "no tumor" in Training falling to 411. A strict variant also drops Training images with correlation ≥ 0.95 to any Testing image (970 more). A few "tumor" images look like CT rather than MRI; I did not review them systematically (Limitations).
 
-![Duplicate pairs found by thumbnail correlation.](../figures/duplicate_pairs.png){width=70%}
+![Duplicate pairs found by thumbnail correlation.](../figures/duplicate_pairs.png){width=55%}
 
 **Models.** The main model is an ImageNet-pretrained ResNet-18 fine-tuned for 8 epochs. Every image is converted to grayscale, replicated to 3 channels, resized to 224 and normalised, so colour mode and size do not leak the source directly. I also use frozen SigLIP (`siglip-so400m-patch14-384`) and MedSigLIP (`medsiglip-448`) encoders with a logistic-regression probe, the same two used zero-shot with text prompts, and MedGemma 2 E4B zero-shot on a 606-scan subset. All trained results are means over three seeds that vary the train/validation split and the initialisation, plus one run on the strict split.
 
@@ -58,19 +56,19 @@ Table 2 summarises the main model. Tumors from the dominant 512×512 source are 
 
 Gliomas fail in every run (≤ 15%), because Training has no glioma from another source. The model is not simply biased towards "no tumor" by class imbalance: that class has the fewest training images. The cue is inside the head, not in the background: the share of Grad-CAM mass outside the head is 0.17 for missed tumors and 0.21 for correct ones. A metadata-only random forest reaches 0.555 accuracy on the same splits, well below the CNN but far above chance, which confirms that source carries label information.
 
-![Missed tumors (called "no tumor"). The tumors are clearly visible.](../figures/missed_tumors.png){width=85%}
+![Missed tumors (called "no tumor"). The tumors are clearly visible.](../figures/missed_tumors.png){width=70%}
 
 ### 3.2 The network represents the missed tumors
 
 **Probes.** Probes trained on the training split call only 14–36% of the missed tumors "tumor", so a readout trained on biased data fails. That alone does not show the information is missing. I trained probes only on the unfamiliar-source test scans (5-fold group cross-validation, groups = correlation ≥ 0.95 as a same-patient proxy). Layer 3 reaches AUROC 0.980 ± 0.001 and layer 4 0.994. A metadata baseline on the same folds reaches 0.934, so sub-sources still confound, but the probes beat it. The model's own tumor probability already ranks these scans at 0.965 ± 0.008.
 
-![Probes trained on the training split, by ResNet stage: AUROC over all test scans (blue) and the share of the missed tumors they call "tumor" (orange).](../figures/probes_by_layer.png){width=70%}
+![Probes trained on the training split, by ResNet stage: AUROC over all test scans (blue) and the share of the missed tumors they call "tumor" (orange).](../figures/probes_by_layer.png){width=55%}
 
 **Steering.** I add α × (mean tumor activation − mean no-tumor activation) at layer 3, at every spatial position. At α = 1, 84.6% ± 1.3% of the missed tumors become "tumor", against 21.9% ± 9.5% for a label-shuffled direction rescaled to the same norm. Healthy scans flip to "tumor" 18.5% ± 4.3% of the time (shuffled: 1.7%). The effect is sign-specific: subtracting the direction turns correct tumors into "no tumor" and never the reverse. It restores "tumor" but not the type: after steering, correct-type rates are about the base rate. A direction built from the true type does restore type information (81% of missed meningiomas, 51% of missed gliomas), and wrong-type directions also pull 28–47% of scans to that type, so the directions carry type and the model follows them.
 
 Steering is evidence, not a fix. The scans to steer are chosen with their labels, and pushing every scan gives the same trade-off as lowering the "no tumor" threshold: α = 0.5 reaches 0.962 recall at 0.034 false alarm, and a threshold of 0.99 reaches 0.971 at 0.051.
 
-![Steering at layers 2–4 (rows). Columns: no tumor → tumor, missed tumor → tumor, correct tumor → no tumor with the direction subtracted. Grey: random-direction control; orange: correct type restored.](../figures/steering_curves.png){width=80%}
+![Steering at layers 2–4 (rows). Columns: no tumor → tumor, missed tumor → tumor, correct tumor → no tumor with the direction subtracted. Grey: random-direction control; orange: correct type restored.](../figures/steering_curves.png){width=68%}
 
 ### 3.3 The failure is in the decision line, not the encoder
 
@@ -138,7 +136,7 @@ I scored the true-class Grad-CAM mass inside the Figshare tumor mask for 901 mas
 
 Layer 4 is not tumor-specific: it scores 3.6% against 3.1% for another scan's mask, which is the head-centred prior alone. Layer 3 is more specific (5.6% vs. 2.3%), and almost all of that comes from meningioma (+11.6 points; glioma +2.4, pituitary 0). The patient-split model does not localise at all.
 
-![Six test tumors with the Figshare mask in green (top) and the true-class Grad-CAM of the notebook checkpoint (bottom).](../figures/gradcam_tumor_overlap.png){width=90%}
+![Six test tumors with the Figshare mask in green (top) and the true-class Grad-CAM of the notebook checkpoint (bottom).](../figures/gradcam_tumor_overlap.png){width=80%}
 
 I then removed the tumor. For 889 correctly classified masked tumors, I replaced the dilated mask with the mean of a surrounding ring (and, separately, with a Gaussian blur), and used the same borrowed and mirrored masks as controls. Ring-mean fill drops the true-class probability by 12.4 points and flips 12.4% of predictions; controls give about 0.7 points and 0.6%. The flips are concentrated: 60% of meningiomas, 0.6% of gliomas and 0% of pituitary tumors. Removing the tumor almost never produces "no tumor" (0.1%). So the type call depends on the tumor, for meningioma at least, while the tumor-vs-healthy call rests on other cues. This agrees with the source shortcut. Both tests cover 512×512 tumors only, since the misses have no masks.
 
