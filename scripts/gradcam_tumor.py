@@ -117,7 +117,7 @@ def main():
         axes[1, k].contour(masks[i], colors="lime", linewidths=1)
     for a in axes.ravel():
         a.axis("off")
-    fig.suptitle("Tumor mask (green) over Kaggle scan; bottom: true-class Grad-CAM, notebook checkpoint")
+    fig.suptitle("Top row shows the tumor mask in green over the Kaggle scan. Bottom row shows the true-class Grad-CAM of the notebook checkpoint.")
     (REPO / "figures").mkdir(exist_ok=True)
     fig.savefig(REPO / "figures" / "gradcam_tumor_overlap.png", dpi=120, bbox_inches="tight")
 
