@@ -150,6 +150,42 @@ def drop_test_neighbours(clean, df, sim, min_corr=0.95):
     drop = is_train & near_test[[row[p] for p in clean["path"]]]
     return clean[~drop].reset_index(drop=True), int(drop.sum())
 
+def patient_ids(clean, matches, sim_clean, min_corr=0.95):
+    """Patient id per image of `clean`.
+
+    Tumor scans that match a Figshare slice (results/figshare_matches.csv, written by
+    scripts/figshare_match.py) get that slice's real patient id. Everything else (all
+    no-tumor scans and the non-Figshare tumors) has no id, so it gets a proxy group:
+    images at corr >= min_corr to each other are treated as one patient.
+    sim_clean is the similarity matrix of `clean`'s rows.
+    """
+    m = matches.set_index("path")
+    matched = clean["path"].map(m["matched"]).fillna(False).astype(bool).values
+    ids = np.where(matched, "fig:" + clean["path"].map(m["fig_pid"]).astype(str), "")
+    rest = np.nonzero(~matched)[0]
+    groups = near_duplicate_groups(sim_clean[np.ix_(rest, rest)], min_corr=min_corr)
+    ids[rest] = ["px:" + str(g) for g in groups]
+    return ids
+
+
+def patient_split(clean, ids, val_frac=0.15, seed=SEED):
+    """Patient-level split: Testing stays the test set; Training loses every image whose
+    patient also has an image in Testing; train/val are then split by patient.
+
+    Returns (train, val, test, n_dropped).
+    """
+    from sklearn.model_selection import GroupShuffleSplit
+    ids = pd.Series(ids, index=clean.index)
+    is_train = (clean["split"] == "Training").values
+    test = clean[~is_train]
+    shared = is_train & ids.isin(set(ids[~is_train])).values
+    keep = clean[is_train & ~shared]
+    gss = GroupShuffleSplit(n_splits=1, test_size=val_frac, random_state=seed)
+    tr, va = next(gss.split(keep, groups=ids[keep.index]))
+    return (keep.iloc[tr].reset_index(drop=True), keep.iloc[va].reset_index(drop=True),
+            test.reset_index(drop=True), int(shared.sum()))
+
+
 # ---------------------------------------------------------------- dataset
 
 def make_transform(train):
@@ -304,13 +340,24 @@ def predict(model, x, batch_size=64):
 
 
 
-def train_model(train_df, val_df, seed=SEED, epochs=8, ckpt=None, device=None, log=print):
-    """Fine-tune ResNet-18 as in notebook 01; returns the best-on-validation model."""
+def train_model(train_df, val_df, seed=SEED, epochs=8, ckpt=None, device=None, log=print, sample_weights=None):
+    """Fine-tune ResNet-18 as in notebook 01; returns the best-on-validation model.
+
+    sample_weights (one per train row) switches to weighted sampling with replacement,
+    used to rebalance source x label cells; the default path is unchanged.
+    """
     device = device or get_device()
     torch.manual_seed(seed)
     np.random.seed(seed)
     gen = torch.Generator().manual_seed(seed)
-    train_loader = torch.utils.data.DataLoader(MRIDataset(train_df, train=True), batch_size=32, shuffle=True, generator=gen)
+    if sample_weights is None:
+        sampler, shuffle = None, True
+    else:
+        sampler = torch.utils.data.WeightedRandomSampler(
+            torch.as_tensor(sample_weights, dtype=torch.double), num_samples=len(train_df), generator=gen)
+        shuffle = False
+    train_loader = torch.utils.data.DataLoader(MRIDataset(train_df, train=True), batch_size=32, shuffle=shuffle,
+                                               sampler=sampler, generator=gen)
     val_loader = torch.utils.data.DataLoader(MRIDataset(val_df), batch_size=64)
     model = build_model().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)

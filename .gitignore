@@ -15,3 +15,7 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 .claude/settings.local.json
+
+# Executed copies of the notebooks (scripts/run_all.py)
+results/notebook_runs/
+writeup/code.zip
